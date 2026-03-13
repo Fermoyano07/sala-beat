@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const preferenceClient = new Preference(mpClient);
+    // @ts-ignore: el tipo del SDK de MercadoPago v2 no refleja exactamente la forma real de la respuesta
     const preference = await preferenceClient.create({
       body: {
         items: [
