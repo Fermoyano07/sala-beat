@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import mercadopago from "mercadopago";
+import { MercadoPagoConfig, Preference } from "mercadopago";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 
 const mpAccessToken = process.env.MP_ACCESS_TOKEN;
@@ -13,8 +13,9 @@ if (!baseUrl) {
   throw new Error("Falta NEXT_PUBLIC_BASE_URL en variables de entorno");
 }
 
-mercadopago.configure({
-  access_token: mpAccessToken
+// Cliente de MercadoPago (SDK v2)
+const mpClient = new MercadoPagoConfig({
+  accessToken: mpAccessToken
 });
 
 export async function POST(req: NextRequest) {
@@ -61,31 +62,34 @@ export async function POST(req: NextRequest) {
   const montoTotal = Number(equipo.precio_por_hora);
 
   try {
-    const preference = await mercadopago.preferences.create({
-      items: [
-        {
-          title: `Reserva ${equipo.nombre} - ${slot.fecha} ${slot.hora_inicio.slice(0, 5)}`,
-          quantity: 1,
-          unit_price: montoTotal
+    const preferenceClient = new Preference(mpClient);
+    const preference = await preferenceClient.create({
+      body: {
+        items: [
+          {
+            title: `Reserva ${equipo.nombre} - ${slot.fecha} ${slot.hora_inicio.slice(0, 5)}`,
+            quantity: 1,
+            unit_price: montoTotal
+          }
+        ],
+        payer: {
+          name: clienteNombre,
+          email: clienteEmail
+        },
+        back_urls: {
+          success: `${baseUrl}/confirmacion?status=approved`,
+          failure: `${baseUrl}/confirmacion?status=failure`,
+          pending: `${baseUrl}/confirmacion?status=pending`
+        },
+        auto_return: "approved",
+        notification_url: `${baseUrl}/api/mp/webhook`,
+        metadata: {
+          equipo_id: equipoId,
+          slot_id: slotId,
+          cliente_nombre: clienteNombre,
+          cliente_email: clienteEmail,
+          cliente_telefono: clienteTelefono
         }
-      ],
-      payer: {
-        name: clienteNombre,
-        email: clienteEmail
-      },
-      back_urls: {
-        success: `${baseUrl}/confirmacion?status=approved`,
-        failure: `${baseUrl}/confirmacion?status=failure`,
-        pending: `${baseUrl}/confirmacion?status=pending`
-      },
-      auto_return: "approved",
-      notification_url: `${baseUrl}/api/mp/webhook`,
-      metadata: {
-        equipo_id: equipoId,
-        slot_id: slotId,
-        cliente_nombre: clienteNombre,
-        cliente_email: clienteEmail,
-        cliente_telefono: clienteTelefono
       }
     });
 
@@ -100,7 +104,7 @@ export async function POST(req: NextRequest) {
         monto_total: montoTotal,
         estado: "pendiente",
         mp_payment_id: null,
-        mp_preference_id: preference.body.id
+        mp_preference_id: preference.id
       })
       .select("id")
       .maybeSingle();
@@ -111,7 +115,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({
-      initPoint: preference.body.init_point,
+      initPoint: preference.init_point,
       reservationId: reserva?.id
     });
   } catch (e) {

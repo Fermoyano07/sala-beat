@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import mercadopago from "mercadopago";
+import { MercadoPagoConfig, Payment } from "mercadopago";
 import { supabaseAdmin } from "@/lib/supabaseClient";
 
 const mpAccessToken = process.env.MP_ACCESS_TOKEN;
@@ -13,8 +13,9 @@ if (!webhookSecret) {
   console.warn("MP_WEBHOOK_SECRET no está configurado. El webhook no validará la firma.");
 }
 
-mercadopago.configure({
-  access_token: mpAccessToken
+// Cliente de MercadoPago (SDK v2)
+const mpClient = new MercadoPagoConfig({
+  accessToken: mpAccessToken
 });
 
 export async function POST(req: NextRequest) {
@@ -38,8 +39,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const payment = await mercadopago.payment.findById(Number(id));
-    const paymentData: any = payment.body;
+    const paymentClient = new Payment(mpClient);
+    const paymentData: any = await paymentClient.get({ id: String(id) });
 
     const status = paymentData.status as string;
     const preferenceId = paymentData.metadata?.preference_id ?? paymentData.order?.id;
