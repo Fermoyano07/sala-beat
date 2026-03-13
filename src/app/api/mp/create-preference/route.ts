@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
       body: {
         items: [
           {
+            id: `reserva-${equipo.id}-${slot.id}`,
             title: `Reserva ${equipo.nombre} - ${slot.fecha} ${slot.hora_inicio.slice(0, 5)}`,
             quantity: 1,
             unit_price: montoTotal
